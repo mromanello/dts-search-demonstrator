@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  solr:
+    image: solr:9.7
+    container_name: dts-solr
+    ports:
+      - "8983:8983"
+    volumes:
+      - ./solr/configsets/dts:/opt/solr/server/solr/configsets/dts
+      - solr_data:/var/solr
+    environment:
+      - SOLR_HEAP=512m
+    command: >
+      bash -c "
+        docker-entrypoint.sh solr-foreground &
+        sleep 10 &&
+        solr create_core -c dts -d /opt/solr/server/solr/configsets/dts &&
+        wait
+      "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8983/solr/dts/admin/ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  crawler:
+    build:
+      context: ./crawler
+      dockerfile: Dockerfile
+    container_name: dts-crawler
+    depends_on:
+      solr:
+        condition: service_healthy
+    volumes:
+      - ./data:/data
+      - ./config.yaml:/app/config.yaml:ro
+    environment:
+      - SOLR_URL=http://solr:8983/solr
+      - DB_PATH=/data/crawl_state.db
+    profiles:
+      - crawl
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: dts-web
+    depends_on:
+      solr:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      - SOLR_URL=http://solr:8983/solr
+      - SOLR_CORE=dts
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  solr_data:

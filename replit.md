@@ -91,6 +91,22 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `dts-search/` (Standalone Docker Compose project)
+
+A fully self-contained Dockerised full-text search demonstrator over DTS (Distributed Text Services) corpora. **Not a pnpm workspace package** — run via Docker Compose only.
+
+Components:
+- `crawler/` — async Python 3.12 crawler (`asyncio`/`aiohttp`) that walks DTS Collections/Navigation/Document APIs and indexes passages into Solr. Persists crawl state in SQLite. Supports `--full-crawl` and `--check-updates` modes with MD5 change detection and per-host concurrency limits.
+- `solr/` — Apache Solr 9 with a custom `dts` core. Schema supports full-text search, highlighting, faceting (endpoint/language/format/date), and native TEI/XML storage.
+- `web/` — FastAPI + Jinja2 + plain HTML/CSS/JS search UI with keyword highlighting, faceted filtering, pagination, and a "Fetch live" button for live DTS API retrieval.
+
+Key files:
+- `dts-search/docker-compose.yml` — orchestrates solr, crawler, web services
+- `dts-search/config.yaml` — configure DTS endpoints here
+- `dts-search/README.md` — full usage instructions
+
+Usage: `docker compose up solr web`, then `docker compose run --rm crawler --full-crawl`
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

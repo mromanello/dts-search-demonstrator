@@ -1,0 +1,129 @@
+**Build a Dockerised full-text search demonstrator over distributed DTS (Distributed Text Services) corpora.**
+
+---
+
+**Overview**
+
+The app has three components, orchestrated via `docker-compose`:
+
+1. `crawler` — an async Python crawler that indexes DTS API content into Solr
+2. `solr` — a Solr instance for search and storage
+3. `web` — a web UI for searching indexed content
+
+---
+
+**Component 1: Crawler (`crawler/`)**
+
+Write an async Python crawler using `asyncio` and `aiohttp`.
+
+_DTS client:_
+
+- All interactions with DTS APIs must use the `DTS_API` client from the `dts_validator` Python package ([https://github.com/distributed-text-services/validator](https://github.com/distributed-text-services/validator)), with `enable_validation=False`. Example setup:
+
+python
+
+```python
+from dts_validator.client import DTS_API
+
+dts_client = DTS_API(
+    "https://example.org/dts",
+    enable_validation=False
+)
+```
+
+Instantiate one `DTS_API` client per configured endpoint.
+
+_DTS crawling logic:_
+
+- The crawler takes a list of DTS API base URLs as configuration (e.g. in a `config.yaml` file)
+- For each endpoint, walk the Collections API recursively to discover all documents
+- For each document, use the Navigation API with `down=-1` to retrieve the leaves of the citation tree (the smallest citable units)
+- For each passage (leaf node), request its content via the Document API using the `mediaType` parameter, selecting the best available format in this priority order: plain text → HTML → TEI/XML
+- Strip tags for HTML content before indexing; pass TEI/XML to Solr as-is without any conversion or normalisation; plain text is indexed directly
+
+_Change detection:_
+
+- Persist crawl state in a local SQLite database, storing per-passage: DTS endpoint, document ID, passage reference, format used, MD5 content hash, crawl status, and last crawled timestamp
+- Before fetching passage content, check `dc:modified` metadata at the collection/document level and HTTP `ETag`/`Last-Modified` headers as a first filter
+- Only re-fetch and re-index passages whose content hash has changed
+- The crawler should be resumable: if interrupted, it picks up from where it left off
+
+_Performance:_
+
+- Use a two-phase approach: first a fast parallel metadata check pass across all endpoints, then a parallel content fetch pass for only the changed or new passages
+- Apply per-host concurrency limits (configurable, default: 5 simultaneous requests per host) to be a polite crawler
+
+_Entrypoint:_
+
+- `python crawler.py --full-crawl` — crawl and index everything from scratch
+- `python crawler.py --check-updates` — run the two-phase update check and only re-index changed content
+
+_Each indexed Solr document should include these fields:_
+
+- `id` — the full DTS URI of the passage (e.g. `{base_url}?resource={doc_id}&ref={passage_ref}`)
+- `passage_text` — the text content (plain, stripped HTML, or raw TEI/XML)
+- `format` — the format used (`text/plain`, `text/html`, `application/tei+xml`)
+- `passage_length` — character length of the passage text
+- `dts_endpoint` — the base URL of the source DTS API
+- `document_id` — the DTS document identifier
+- `passage_ref` — the passage reference (e.g. `1.2.3`)
+- `title` — document title from Collection metadata
+- `author` — author from Collection metadata (if available)
+- `language` — language code from Collection metadata (if available)
+- `date` — date from Collection metadata (if available)
+- `last_crawled` — ISO timestamp of last successful crawl
+
+---
+
+**Component 2: Solr (`solr/`)**
+
+Use the official Solr Docker image. Define a custom core called `dts` with a schema (`schema.xml`) that matches the fields above. Configure the core to support:
+
+- Full-text search on `passage_text`
+- Keyword highlighting
+- Faceting on `dts_endpoint`, `language`, `format`, and `date`
+- Native XML indexing (do not pre-process TEI/XML — let Solr handle it)
+
+Mount the core configuration from a local `solr/configsets/dts/` directory.
+
+---
+
+**Component 3: Web UI (`web/`)**
+
+Build a clean, simple web UI using Python (FastAPI) for the backend and plain HTML/CSS/JS for the frontend (no heavy frameworks needed).
+
+_Search features:_
+
+- A search bar for keyword queries
+- Results shown at passage level, with keyword highlights
+- Each result card displays:
+    - Highlighted passage text
+    - Full citation: author, title, passage reference
+    - Source DTS endpoint
+    - Format used and passage length
+    - The full DTS URI as a clickable resolvable link
+    - A **"Fetch live"** button that re-retrieves the passage in real time from the source DTS API and displays it in a modal — demonstrating the live, distributed, FAIR nature of the data
+- Faceted filtering in a sidebar: by source endpoint, language, format, date range
+- A results count and basic pagination
+
+_API endpoints (FastAPI):_
+
+-`GET /search?q=...&endpoint=...&language=...&format=...&date_from=...&date_to=...&page=...` — query Solr and return results
+- `GET /fetch-live?uri=...` — fetch a passage live from its source DTS API using the `DTS_API` client and return it
+
+---
+
+**Docker Compose (`docker-compose.yml`)**
+
+Define three services:
+
+- `solr` — official Solr image, with the `dts` core config mounted, port 8983 exposed
+- `crawler` — Python service built from `crawler/Dockerfile`, depends on `solr`, mounts a `data/` volume for the SQLite state database
+- `web` — Python/FastAPI service built from `web/Dockerfile`, depends on `solr`, port 8000 exposed
+
+Include a `README.md` with clear instructions on how to:
+
+1. Configure DTS endpoints in `config.yaml`
+2. Run a full crawl
+3. Run the web UI
+4. Run an update check

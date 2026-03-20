@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema name="dts" version="1.6">
+
+  <uniqueKey>id</uniqueKey>
+
+  <fieldType name="string" class="solr.StrField" sortMissingLast="true" docValues="true"/>
+  <fieldType name="strings" class="solr.StrField" sortMissingLast="true" multiValued="true" docValues="true"/>
+  <fieldType name="boolean" class="solr.BoolField" sortMissingLast="true"/>
+  <fieldType name="int" class="solr.IntPointField" docValues="true"/>
+  <fieldType name="long" class="solr.LongPointField" docValues="true"/>
+  <fieldType name="float" class="solr.FloatPointField" docValues="true"/>
+  <fieldType name="double" class="solr.DoublePointField" docValues="true"/>
+  <fieldType name="date" class="solr.DatePointField" docValues="true"/>
+
+  <fieldType name="text_general" class="solr.TextField" positionIncrementGap="100" multiValued="true">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" ignoreCase="true" words="stopwords.txt" />
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" ignoreCase="true" words="stopwords.txt" />
+      <filter class="solr.SynonymGraphFilterFactory" synonyms="synonyms.txt" ignoreCase="true" expand="true"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+
+  <fieldType name="text_en" class="solr.TextField" positionIncrementGap="100">
+    <analyzer type="index">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.StopFilterFactory" ignoreCase="true" words="lang/stopwords_en.txt"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+    </analyzer>
+    <analyzer type="query">
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.SynonymGraphFilterFactory" synonyms="synonyms.txt" ignoreCase="true" expand="true"/>
+      <filter class="solr.StopFilterFactory" ignoreCase="true" words="lang/stopwords_en.txt"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+      <filter class="solr.EnglishPossessiveFilterFactory"/>
+      <filter class="solr.PorterStemFilterFactory"/>
+    </analyzer>
+  </fieldType>
+
+  <!-- Primary document identifier: full DTS URI -->
+  <field name="id" type="string" indexed="true" stored="true" required="true" multiValued="false"/>
+
+  <!-- Full-text searchable passage content -->
+  <field name="passage_text" type="text_general" indexed="true" stored="true" termVectors="true" termPositions="true" termOffsets="true"/>
+
+  <!-- Format used for retrieval -->
+  <field name="format" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Character length of passage text -->
+  <field name="passage_length" type="int" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Source DTS API base URL (for faceting) -->
+  <field name="dts_endpoint" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- DTS document identifier -->
+  <field name="document_id" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Passage reference (e.g. 1.2.3) -->
+  <field name="passage_ref" type="string" indexed="true" stored="true"/>
+
+  <!-- Document metadata -->
+  <field name="title" type="text_general" indexed="true" stored="true"/>
+  <field name="author" type="string" indexed="true" stored="true" docValues="true"/>
+  <field name="language" type="string" indexed="true" stored="true" docValues="true"/>
+  <field name="date" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Timestamp of last successful crawl -->
+  <field name="last_crawled" type="string" indexed="true" stored="true"/>
+
+  <!-- Catch-all for dynamic fields -->
+  <dynamicField name="*_s" type="string" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_ss" type="strings" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_i" type="int" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_l" type="long" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_t" type="text_general" indexed="true" stored="true"/>
+  <dynamicField name="*_b" type="boolean" indexed="true" stored="true"/>
+  <dynamicField name="*_dt" type="date" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_d" type="double" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="*_f" type="float" indexed="true" stored="true" docValues="true"/>
+  <dynamicField name="ignored_*" type="string" indexed="false" stored="false" multiValued="true"/>
+  <dynamicField name="attr_*" type="text_general" indexed="true" stored="true" multiValued="true"/>
+
+  <copyField source="title" dest="text"/>
+  <copyField source="author" dest="text"/>
+  <copyField source="passage_text" dest="text"/>
+
+  <field name="text" type="text_general" indexed="true" stored="false" multiValued="true"/>
+  <field name="_version_" type="long" indexed="false" stored="false"/>
+
+</schema>

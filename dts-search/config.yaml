@@ -1,0 +1,17 @@
+dts_endpoints:
+  - https://dts.perseids.org/api/dts
+  - https://dts.opengreekandlatin.org/api/dts
+
+crawler:
+  per_host_concurrency: 5
+  request_timeout: 30
+  retry_attempts: 3
+  retry_delay: 2
+
+solr:
+  url: http://solr:8983/solr
+  core: dts
+  batch_size: 50
+
+database:
+  path: /data/crawl_state.db

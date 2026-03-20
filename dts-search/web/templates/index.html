@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DTS Full-Text Search</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 10h12M8 14h8M8 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>DTS Search</span>
+      </div>
+      <p class="tagline">Full-text search over distributed DTS corpora</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="search-section">
+      <form id="search-form" onsubmit="doSearch(1); return false;">
+        <div class="search-bar">
+          <input
+            id="q"
+            type="text"
+            placeholder="Search passages… (e.g. "Caesar" or "ἄνδρα")"
+            autocomplete="off"
+            autofocus
+          />
+          <button type="submit">Search</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="layout" id="layout" style="display:none">
+      <aside class="sidebar" id="sidebar">
+        <h2>Filter</h2>
+
+        <div class="facet-group" id="facet-endpoint">
+          <h3>Source Endpoint</h3>
+          <ul id="facet-endpoint-list"></ul>
+        </div>
+
+        <div class="facet-group" id="facet-language">
+          <h3>Language</h3>
+          <ul id="facet-language-list"></ul>
+        </div>
+
+        <div class="facet-group" id="facet-format">
+          <h3>Format</h3>
+          <ul id="facet-format-list"></ul>
+        </div>
+
+        <div class="facet-group" id="facet-date">
+          <h3>Date Range</h3>
+          <div class="date-range">
+            <input id="date-from" type="text" placeholder="From (e.g. -500)" />
+            <span>–</span>
+            <input id="date-to" type="text" placeholder="To (e.g. 500)" />
+            <button onclick="doSearch(1)">Apply</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="results-section">
+        <div class="results-meta" id="results-meta"></div>
+        <div id="results"></div>
+        <div class="pagination" id="pagination"></div>
+      </section>
+    </div>
+
+    <div id="empty-state" class="empty-state" style="display:none">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="29" cy="29" r="17" stroke="#ccc" stroke-width="3"/>
+        <line x1="41" y1="41" x2="56" y2="56" stroke="#ccc" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <p>No passages found. Try a different query or remove filters.</p>
+    </div>
+  </main>
+
+  <!-- Live Fetch Modal -->
+  <div id="modal-overlay" class="modal-overlay" style="display:none" onclick="closeModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Live Passage</h2>
+        <button class="modal-close" onclick="closeModal()">×</button>
+      </div>
+      <div class="modal-meta" id="modal-meta"></div>
+      <div class="modal-body" id="modal-body">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

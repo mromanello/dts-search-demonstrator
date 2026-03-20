@@ -1,0 +1,3 @@
+# DTS synonyms file
+# Format: word1, word2, word3
+# or: word1 => word2
