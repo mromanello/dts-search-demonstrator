@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <config>
-  <luceneMatchVersion>9.0.0</luceneMatchVersion>
+  <!-- Align with Solr 9.7 embedded Lucene (see _default configset in the image) -->
+  <luceneMatchVersion>9.11</luceneMatchVersion>
 
   <dataDir>${solr.data.dir:}</dataDir>
 

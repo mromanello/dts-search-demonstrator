@@ -5,4 +5,5 @@ aiofiles>=23.0
 pysolr>=3.10.0
 beautifulsoup4>=4.12.0
 lxml>=5.0.0
-dts-validator>=0.1.0
+# Not on PyPI; install from upstream (see https://github.com/distributed-text-services/validator)
+dts-validator @ https://github.com/distributed-text-services/validator/archive/refs/heads/main.zip

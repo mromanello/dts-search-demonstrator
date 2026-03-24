@@ -1,6 +1,6 @@
 dts_endpoints:
-  - https://dts.perseids.org/api/dts
-  - https://dts.opengreekandlatin.org/api/dts
+  - url: https://staging.dracor.org/api/v1/dts
+    max_navigation_level: 3
 
 crawler:
   per_host_concurrency: 5

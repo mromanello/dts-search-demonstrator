@@ -5,4 +5,4 @@ aiohttp>=3.9.0
 pyyaml>=6.0
 python-multipart>=0.0.9
 jinja2>=3.1.0
-dts-validator>=0.1.0
+dts-validator @ https://github.com/distributed-text-services/validator/archive/refs/heads/main.zip

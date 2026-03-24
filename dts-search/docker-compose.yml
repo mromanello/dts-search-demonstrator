@@ -4,6 +4,7 @@ services:
   solr:
     image: solr:9.7
     container_name: dts-solr
+    restart: unless-stopped
     ports:
       - "8983:8983"
     volumes:
@@ -11,19 +12,19 @@ services:
       - solr_data:/var/solr
     environment:
       - SOLR_HEAP=512m
-    command: >
-      bash -c "
-        docker-entrypoint.sh solr-foreground &
-        sleep 10 &&
-        solr create_core -c dts -d /opt/solr/server/solr/configsets/dts &&
-        wait
-      "
+    # Official idempotent bootstrap: copies config into /var/solr/data/dts then runs Solr in the
+    # foreground. Avoids race with "SolrCore is loading" from sleep+create_core, and survives
+    # restarts (skips copy if core dir already exists). Do not use manual create_core + wait.
+    command:
+      - solr-precreate
+      - dts
+      - /opt/solr/server/solr/configsets/dts
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8983/solr/dts/admin/ping"]
       interval: 15s
       timeout: 10s
-      retries: 10
-      start_period: 30s
+      retries: 12
+      start_period: 60s
 
   crawler:
     build:
@@ -47,6 +48,7 @@ services:
       context: ./web
       dockerfile: Dockerfile
     container_name: dts-web
+    restart: unless-stopped
     depends_on:
       solr:
         condition: service_healthy

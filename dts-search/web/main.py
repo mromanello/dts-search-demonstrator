@@ -155,7 +155,12 @@ async def fetch_live(uri: str = Query(..., description="Full DTS passage URI to 
     async with aiohttp.ClientSession() as session:
         for fmt in MEDIA_TYPE_PRIORITY:
             try:
-                params = {"id": resource, "ref": ref, "mediaType": fmt}
+                params = {
+                    "resource": resource,
+                    "id": resource,
+                    "ref": ref,
+                    "mediaType": fmt,
+                }
                 async with session.get(doc_url, params=params, timeout=aiohttp.ClientTimeout(total=30)) as resp:
                     if resp.status == 200:
                         content = await resp.text()

@@ -6,9 +6,9 @@ A Dockerised full-text search demonstrator over distributed **DTS (Distributed T
 
 | Service | Description |
 |---------|-------------|
-| `solr` | Apache Solr 9 with a custom `dts` core (full-text, highlighting, faceting) |
-| `crawler` | Async Python crawler that indexes DTS API passages into Solr |
-| `web` | FastAPI + plain HTML/JS/CSS search UI |
+| `solr` | Apache Solr 9 with a custom `dts` core (full-text, highlighting, faceting); `restart: unless-stopped` |
+| `crawler` | Async Python crawler that indexes DTS API passages into Solr (`--profile crawl`) |
+| `web` | FastAPI + plain HTML/JS/CSS search UI; `restart: unless-stopped` |
 
 ---
 
@@ -20,12 +20,13 @@ A Dockerised full-text search demonstrator over distributed **DTS (Distributed T
 
 ### 1. Configure DTS endpoints
 
-Edit `config.yaml` and add the DTS API base URLs you want to index:
+Edit `config.yaml` and add the DTS API base URLs you want to index. Each entry may be a **plain URL string** or an **object** with `url` (or `endpoint`) and optional `max_navigation_level` (see [Configuration Reference](#configuration-reference-configyaml)):
 
 ```yaml
 dts_endpoints:
   - https://dts.perseids.org/api/dts
-  - https://dts.opengreekandlatin.org/api/dts
+  - url: https://dts.opengreekandlatin.org/api/dts
+    max_navigation_level: 4
 ```
 
 You can add as many DTS endpoints as needed. Each must conform to the [DTS specification](https://distributed-text-services.github.io/specifications/).
@@ -33,17 +34,19 @@ You can add as many DTS endpoints as needed. Each must conform to the [DTS speci
 ### 2. Start Solr and the Web UI
 
 ```bash
-docker compose up solr web
+docker compose up -d solr web
 ```
 
 Solr starts at http://localhost:8983 and the Web UI at http://localhost:8000.
 
-Wait for Solr to be healthy before crawling (the `solr` service health check runs automatically).
+`solr` and `web` are configured with **`restart: unless-stopped`**, so Docker brings them back after a crash or daemon restart. Use **detached mode** (`-d`) for long crawls so closing the terminal does not stop Solr.
+
+Wait for Solr to be healthy before crawling (the `solr` service health check runs automatically). Check with `docker compose ps` or `curl -sf http://localhost:8983/solr/dts/admin/ping`.
 
 ### 3. Run a full crawl
 
 ```bash
-docker compose run --rm crawler --full-crawl
+docker compose --profile crawl run --rm crawler --full-crawl
 ```
 
 This crawls all configured endpoints from scratch, clearing any existing data. Depending on corpus size, this may take a while.
@@ -51,7 +54,7 @@ This crawls all configured endpoints from scratch, clearing any existing data. D
 ### 4. Run an update check
 
 ```bash
-docker compose run --rm crawler --check-updates
+docker compose --profile crawl run --rm crawler --check-updates
 ```
 
 This runs a two-phase update check:
@@ -68,16 +71,20 @@ Visit http://localhost:8000 in your browser.
 
 ```yaml
 dts_endpoints:
-  - https://example.org/dts        # DTS API base URL
+  - https://example.org/dts         # Plain string: uses crawler.max_navigation_level default (if set)
+  - url: https://other.example/dts   # Object form
+    max_navigation_level: 3          # Only index navigation members with level <= N (DraCor CitableUnit); omit to use crawler default
+  - endpoint: https://alias.example/dts   # same as url
 
 crawler:
   per_host_concurrency: 5          # Max simultaneous requests per host
   request_timeout: 30              # HTTP request timeout in seconds
   retry_attempts: 3                # Number of retries on failure
   retry_delay: 2                   # Base delay between retries (seconds)
+  max_navigation_level: null       # Default cap for plain-string dts_endpoints; object entries omit key to inherit
 
 solr:
-  url: http://solr:8983/solr       # Solr base URL (use service name in Docker)
+  url: http://solr:8983/solr       # Inside Compose the hostname is `solr`. On the host use http://localhost:8983/solr
   core: dts                        # Solr core name
   batch_size: 50                   # Passages per Solr batch
 
@@ -164,6 +171,19 @@ The `dts` core supports:
 | `language` | Language code |
 | `date` | Date |
 | `last_crawled` | ISO timestamp of last successful crawl |
+
+---
+
+## Solr in Docker
+
+The `solr` service uses **`solr-precreate`** (see `docker-compose.yml`): it copies your configset into the data volume once, then starts Solr in the foreground. That avoids the old race where a fixed `sleep` plus `create_core` could hit Solr while the core was still loading (**503 / “SolrCore is loading”**), and it stays safe across **restarts** (if `/var/solr/data/dts` already exists, precreate skips the copy).
+
+If Solr misbehaves after changing `schema.xml` / `solrconfig.xml`, recreate the core data:
+
+```bash
+docker compose down -v       # removes solr_data volume; next up rebuilds the dts core
+docker compose up -d solr web
+```
 
 ---
 
