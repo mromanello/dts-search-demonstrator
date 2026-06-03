@@ -1,12 +1,22 @@
 dts_endpoints:
+  - url: https://digi.ub.uni-heidelberg.de/editionService/dts/
+    name: Heidelberg Digital Library
+    max_navigation_level: 3
+  - url: http://rs4.ethz.ch/dts/
+    name: DTS @ ETH
+    max_navigation_level: 3
+    collection-whitelist: https://example.org/dts/collections/hwgw
   - url: https://staging.dracor.org/api/v1/dts
+    name: DraCor
     max_navigation_level: 3
 
 crawler:
-  per_host_concurrency: 5
+  per_host_concurrency: 1
   request_timeout: 30
   retry_attempts: 3
-  retry_delay: 2
+  retry_delay: 30
+  partial_max_docs: 5
+  partial_max_passages: 100
 
 solr:
   url: http://solr:8983/solr

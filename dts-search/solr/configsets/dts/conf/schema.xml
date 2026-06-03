@@ -56,11 +56,18 @@
   <!-- Character length of passage text -->
   <field name="passage_length" type="int" indexed="true" stored="true" docValues="true"/>
 
-  <!-- Source DTS API base URL (for faceting) -->
+  <!-- Source DTS API base URL -->
   <field name="dts_endpoint" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Human-readable endpoint label (from config.yaml) -->
+  <field name="dts_endpoint_name" type="string" indexed="true" stored="true" docValues="true"/>
 
   <!-- DTS document identifier -->
   <field name="document_id" type="string" indexed="true" stored="true" docValues="true"/>
+
+  <!-- Parent DTS collection (from collection walk) -->
+  <field name="collection_id" type="string" indexed="true" stored="true" docValues="true"/>
+  <field name="collection_title" type="string" indexed="true" stored="true" docValues="true"/>
 
   <!-- Passage reference (e.g. 1.2.3) -->
   <field name="passage_ref" type="string" indexed="true" stored="true"/>

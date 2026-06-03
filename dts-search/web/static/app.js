@@ -4,10 +4,9 @@ const state = {
   q: "",
   page: 1,
   endpoint: null,
+  collection: null,
   language: null,
   format: null,
-  date_from: null,
-  date_to: null,
   total: 0,
   pages: 1,
 };
@@ -20,13 +19,9 @@ async function doSearch(page = 1) {
 
   const params = new URLSearchParams({ q: state.q, page: state.page });
   if (state.endpoint) params.set("endpoint", state.endpoint);
+  if (state.collection) params.set("collection", state.collection);
   if (state.language) params.set("language", state.language);
   if (state.format) params.set("format", state.format);
-
-  const df = document.getElementById("date-from").value.trim();
-  const dt = document.getElementById("date-to").value.trim();
-  if (df) params.set("date_from", df);
-  if (dt) params.set("date_to", dt);
 
   showLoading();
 
@@ -83,7 +78,9 @@ function renderCard(doc) {
   const title = escapeHtml(doc.title || "Untitled");
   const author = escapeHtml(doc.author || "Unknown author");
   const ref = escapeHtml(doc.passage_ref || "");
-  const endpoint = escapeHtml(doc.dts_endpoint || "");
+  const endpointUrl = escapeHtml(doc.dts_endpoint || "");
+  const endpointName = escapeHtml(doc.dts_endpoint_name || endpointUrl);
+  const collectionTitle = escapeHtml(doc.collection_title || "");
   const language = escapeHtml(doc.language || "");
   const fmt = doc.format || "";
   const length = doc.passage_length != null ? `${doc.passage_length.toLocaleString()} chars` : "";
@@ -96,15 +93,15 @@ function renderCard(doc) {
   const fmtBadgeClass = fmt.includes("html") ? "format-html" : fmt.includes("xml") ? "format-xml" : "format-text";
   const fmtLabel = fmt.split("/").pop() || fmt;
 
-  const docId = encodeURIComponent(doc.document_id || "");
-  const uri = encodeURIComponent(doc.id || "");
+  const passageUri = passageDocumentUri(doc);
+  const passageUriEscaped = escapeHtml(passageUri);
 
   return `
 <div class="result-card">
   <div class="result-header">
     <div>
       <div class="result-title">${title}</div>
-      <div class="result-author">${author}${ref ? ` · §${ref}` : ""}</div>
+      <div class="result-author">${author}${ref ? ` · §${ref}` : " · full document"}</div>
     </div>
     <div class="result-badges">
       ${language ? `<span class="badge lang">${language}</span>` : ""}
@@ -115,22 +112,21 @@ function renderCard(doc) {
   <div class="result-passage">${highlightHtml}</div>
 
   <div class="result-meta">
-    <span>🔗 <a href="${escapeHtml(doc.dts_endpoint || "")}" target="_blank" rel="noopener" class="btn-link">${endpoint}</a></span>
+    <span>🔗 <a href="${endpointUrl}" target="_blank" rel="noopener" class="btn-link" title="${endpointUrl}">${endpointName}</a></span>
+    ${collectionTitle ? `<span>📁 ${collectionTitle}</span>` : ""}
     ${length ? `<span>📏 ${length}</span>` : ""}
     ${lastCrawled ? `<span>🕒 ${lastCrawled}</span>` : ""}
   </div>
 
   <div class="result-actions">
-    <a href="${escapeHtml(doc.id || "")}" target="_blank" rel="noopener" class="btn-link" title="${escapeHtml(doc.id || "")}">↗ Open passage URI</a>
-    <button class="btn-fetch" onclick="fetchLive(${JSON.stringify(doc.id)}, ${JSON.stringify(title)}, ${JSON.stringify(ref)})">
-      ⚡ Fetch live
-    </button>
+    <a href="${passageUriEscaped}" target="_blank" rel="noopener" class="btn-link" title="${passageUriEscaped}">↗ Open passage URI</a>
   </div>
 </div>`;
 }
 
 function renderFacets(facets) {
   renderFacetGroup("endpoint", facets.dts_endpoint || [], "endpoint");
+  renderFacetGroup("collection", facets.collection || [], "collection");
   renderFacetGroup("language", facets.language || [], "language");
   renderFacetGroup("format", facets.format || [], "format");
 }
@@ -139,14 +135,14 @@ function renderFacetGroup(name, values, filterKey) {
   const list = document.getElementById(`facet-${name}-list`);
   if (!list) return;
   const current = state[filterKey];
-  list.innerHTML = values.slice(0, 15).map(({ value, count }) => {
+  list.innerHTML = values.slice(0, 15).map(({ value, label, count }) => {
     const checked = current === value ? "checked" : "";
-    const label = name === "endpoint" ? shortenUrl(value) : value;
+    const display = label || value;
     return `
 <li>
   <label>
     <input type="checkbox" ${checked} onchange="toggleFilter('${filterKey}', '${escapeAttr(value)}', this.checked)"/>
-    <span title="${escapeAttr(value)}">${escapeHtml(label)}</span>
+    <span class="facet-label" title="${escapeAttr(display)}">${escapeHtml(display)}</span>
     <span class="facet-count">${count}</span>
   </label>
 </li>`;
@@ -185,47 +181,6 @@ function toggleFilter(key, value, checked) {
   doSearch(1);
 }
 
-// ─── Live Fetch ─────────────────────────────────────────────────
-
-async function fetchLive(uri, title, ref) {
-  const overlay = document.getElementById("modal-overlay");
-  const body = document.getElementById("modal-body");
-  const meta = document.getElementById("modal-meta");
-
-  overlay.style.display = "flex";
-  body.innerHTML = '<div class="spinner"></div>';
-  meta.innerHTML = `<span>📖 ${escapeHtml(title)}</span><span>§${escapeHtml(ref)}</span>`;
-
-  try {
-    const resp = await fetch(`/fetch-live?uri=${encodeURIComponent(uri)}`);
-    if (!resp.ok) {
-      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
-      body.innerHTML = `<div class="error-msg">Could not fetch passage: ${escapeHtml(err.detail || "Unknown error")}</div>`;
-      return;
-    }
-    const data = await resp.json();
-    meta.innerHTML = `
-      <span>📖 ${escapeHtml(title)}</span>
-      <span>§${escapeHtml(ref)}</span>
-      <span>Format: ${escapeHtml(data.format || "")}</span>
-      <span>🔗 <a href="${escapeHtml(data.endpoint || "")}" target="_blank" rel="noopener">${escapeHtml(data.endpoint || "")}</a></span>
-    `;
-    body.innerHTML = `<div>${escapeHtml(data.content || "")}</div>`;
-  } catch (e) {
-    body.innerHTML = `<div class="error-msg">Network error: ${escapeHtml(String(e))}</div>`;
-  }
-}
-
-function closeModal(event) {
-  if (!event || event.target === document.getElementById("modal-overlay") || event.currentTarget === document) {
-    document.getElementById("modal-overlay").style.display = "none";
-  }
-}
-
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeModal();
-});
-
 // ─── Loading / Error states ──────────────────────────────────────
 
 function showLoading() {
@@ -244,6 +199,18 @@ function showError(msg) {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────
+
+function passageDocumentUri(doc) {
+  const endpoint = (doc.dts_endpoint || "").replace(/\/$/, "");
+  const resource = doc.document_id;
+  const ref = doc.passage_ref;
+  if (endpoint && resource) {
+    const params = new URLSearchParams({ resource });
+    if (ref) params.set("ref", ref);
+    return `${endpoint}/document?${params}`;
+  }
+  return doc.id || "";
+}
 
 function escapeHtml(str) {
   if (!str) return "";
@@ -264,13 +231,4 @@ function sanitizeHighlight(html) {
     .replace(/&/g, "&amp;")
     .replace(/<(?!\/?em>)/g, "&lt;")
     .replace(/(<\/?(em)>)/g, (m) => m);
-}
-
-function shortenUrl(url) {
-  try {
-    const u = new URL(url);
-    return u.hostname + u.pathname;
-  } catch {
-    return url;
-  }
 }

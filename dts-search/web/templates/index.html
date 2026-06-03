@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>DTS Full-Text Search</title>
-  <link rel="stylesheet" href="/static/style.css"/>
+  <link rel="stylesheet" href="/static/style.css?v={{ static_version }}"/>
 </head>
 <body>
   <header>
@@ -41,8 +41,13 @@
         <h2>Filter</h2>
 
         <div class="facet-group" id="facet-endpoint">
-          <h3>Source Endpoint</h3>
+          <h3>Corpus</h3>
           <ul id="facet-endpoint-list"></ul>
+        </div>
+
+        <div class="facet-group" id="facet-collection">
+          <h3>Collection</h3>
+          <ul id="facet-collection-list"></ul>
         </div>
 
         <div class="facet-group" id="facet-language">
@@ -53,16 +58,6 @@
         <div class="facet-group" id="facet-format">
           <h3>Format</h3>
           <ul id="facet-format-list"></ul>
-        </div>
-
-        <div class="facet-group" id="facet-date">
-          <h3>Date Range</h3>
-          <div class="date-range">
-            <input id="date-from" type="text" placeholder="From (e.g. -500)" />
-            <span>–</span>
-            <input id="date-to" type="text" placeholder="To (e.g. 500)" />
-            <button onclick="doSearch(1)">Apply</button>
-          </div>
         </div>
       </aside>
 
@@ -82,20 +77,6 @@
     </div>
   </main>
 
-  <!-- Live Fetch Modal -->
-  <div id="modal-overlay" class="modal-overlay" style="display:none" onclick="closeModal(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Live Passage</h2>
-        <button class="modal-close" onclick="closeModal()">×</button>
-      </div>
-      <div class="modal-meta" id="modal-meta"></div>
-      <div class="modal-body" id="modal-body">
-        <div class="spinner"></div>
-      </div>
-    </div>
-  </div>
-
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v={{ static_version }}"></script>
 </body>
 </html>

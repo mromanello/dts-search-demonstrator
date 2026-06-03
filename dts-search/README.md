@@ -61,6 +61,16 @@ This runs a two-phase update check:
 1. **Metadata phase** — checks `dc:modified` at the collection/document level and HTTP `ETag`/`Last-Modified` headers
 2. **Content phase** — re-fetches and re-indexes only passages whose MD5 hash has changed
 
+### 4b. Run a partial crawl (smoke test)
+
+Index only a few documents per endpoint without wiping the existing Solr index:
+
+```bash
+docker compose --profile crawl run --rm crawler --partial-crawl --max-docs 5 --max-passages 100
+```
+
+You can omit `--max-docs` / `--max-passages` if `crawler.partial_max_docs` and `crawler.partial_max_passages` are set in `config.yaml` (defaults: 5 docs, 100 passages). Documents are **shuffled randomly** per endpoint before the caps are applied, so each run samples different resources. Useful when trying a new endpoint or testing the pipeline quickly.
+
 ### 5. Open the Search UI
 
 Visit http://localhost:8000 in your browser.
@@ -73,14 +83,19 @@ Visit http://localhost:8000 in your browser.
 dts_endpoints:
   - https://example.org/dts         # Plain string: uses crawler.max_navigation_level default (if set)
   - url: https://other.example/dts   # Object form
+    name: Other Corpus               # Display label in search facets (alias: label)
     max_navigation_level: 3          # Only index navigation members with level <= N (DraCor CitableUnit); omit to use crawler default
+    collection-whitelist: hwgw       # Optional: only crawl matching collections (ids, titles, or URL slugs)
   - endpoint: https://alias.example/dts   # same as url
 
 crawler:
   per_host_concurrency: 5          # Max simultaneous requests per host
   request_timeout: 30              # HTTP request timeout in seconds
   retry_attempts: 3                # Number of retries on failure
-  retry_delay: 2                   # Base delay between retries (seconds)
+  retry_delay: 2                   # Base pause between retries (seconds); waits 2s, 4s, 6s, …
+  partial_max_docs: 5            # Default document cap for --partial-crawl (override with --max-docs)
+  partial_max_passages: 100      # Default passage cap per document (override with --max-passages)
+  collection-whitelist: null     # Optional comma-separated list (global); per-endpoint override supported
   max_navigation_level: null       # Default cap for plain-string dts_endpoints; object entries omit key to inherit
 
 solr:
@@ -113,8 +128,7 @@ The crawler is **resumable**: if interrupted, it picks up from where it left off
 
 - **Full-text search** across all indexed passage text
 - **Keyword highlighting** — matched terms are highlighted in results
-- **Faceted filtering** by: source endpoint, language, format, date range
-- **Live fetch** — click "⚡ Fetch live" on any result to re-retrieve the passage in real time from the source DTS API
+- **Faceted filtering** by: corpus, collection, language, format
 - **Pagination** with results count
 
 ---
@@ -133,7 +147,8 @@ The crawler is **resumable**: if interrupted, it picks up from where it left off
 | Parameter | Description |
 |-----------|-------------|
 | `q` | Full-text query (default `*:*`) |
-| `endpoint` | Filter by DTS endpoint URL |
+| `endpoint` | Filter by endpoint name/label (from `config.yaml`) |
+| `collection` | Filter by parent collection title |
 | `language` | Filter by language code |
 | `format` | Filter by media type |
 | `date_from` | Date range filter start |
@@ -150,7 +165,7 @@ Solr's admin UI is available at http://localhost:8983/solr.
 The `dts` core supports:
 - Full-text search on `passage_text`
 - Keyword highlighting
-- Faceting on `dts_endpoint`, `language`, `format`, `date`
+- Faceting on `dts_endpoint_name`, `collection_title`, `language`, `format`, `date`
 - Native XML indexing (TEI/XML is stored as-is)
 
 ---
@@ -159,12 +174,15 @@ The `dts` core supports:
 
 | Field | Description |
 |-------|-------------|
-| `id` | Full DTS URI (`{base_url}?resource={doc_id}&ref={ref}`) |
+| `id` | Document endpoint URI (`{base_url}/document?resource={doc_id}&ref={ref}`) |
 | `passage_text` | Text content |
 | `format` | Media type used |
 | `passage_length` | Character length |
 | `dts_endpoint` | Source DTS base URL |
+| `dts_endpoint_name` | Configured endpoint label (for faceting) |
 | `document_id` | DTS document identifier |
+| `collection_id` | Parent collection `@id` from the collection API |
+| `collection_title` | Parent collection title (faceting/filtering) |
 | `passage_ref` | Passage reference (e.g. `1.2.3`) |
 | `title` | Document title |
 | `author` | Author |

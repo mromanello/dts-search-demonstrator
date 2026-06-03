@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional, TypeVar
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -56,8 +57,13 @@ class SolrClient:
         if self._session:
             await self._session.close()
 
-    async def _sleep_backoff(self, attempt: int) -> None:
-        await asyncio.sleep(self.retry_delay * (attempt + 1))
+    async def _sleep_backoff(self, attempt: int, op_name: str = "") -> None:
+        delay = self.retry_delay * (attempt + 1)
+        if delay <= 0:
+            return
+        suffix = f" ({op_name})" if op_name else ""
+        logger.info("Waiting %.1fs before Solr retry%s", delay, suffix)
+        await asyncio.sleep(delay)
 
     async def _with_retries(
         self,
@@ -83,7 +89,7 @@ class SolrClient:
                     e,
                 )
                 if attempt < self.max_retries - 1:
-                    await self._sleep_backoff(attempt)
+                    await self._sleep_backoff(attempt, op_name)
         assert last_exc is not None
         logger.error(
             "Solr %s: giving up after %d attempts (%s).%s",
@@ -124,7 +130,7 @@ class SolrClient:
                     e,
                 )
             if attempt < self.max_retries - 1:
-                await self._sleep_backoff(attempt)
+                await self._sleep_backoff(attempt, "ping")
 
         logger.error(
             "Solr ping failed for %s / core %s.%s",
@@ -227,6 +233,15 @@ class SolrClient:
             return False
 
 
+def document_passage_uri(base_url: str, document_id: str, passage_ref: str) -> str:
+    """Build the DTS document endpoint URI for a passage."""
+    root = base_url.rstrip("/")
+    params: dict[str, str] = {"resource": document_id}
+    if passage_ref:
+        params["ref"] = passage_ref
+    return f"{root}/document?{urlencode(params)}"
+
+
 def build_solr_doc(
     base_url: str,
     document_id: str,
@@ -237,15 +252,21 @@ def build_solr_doc(
     author: str = "",
     language: str = "",
     date: str = "",
+    endpoint_name: str = "",
+    collection_id: str = "",
+    collection_title: str = "",
 ) -> dict[str, Any]:
-    passage_id = f"{base_url}?resource={document_id}&ref={passage_ref}"
+    passage_id = document_passage_uri(base_url, document_id, passage_ref)
     return {
         "id": passage_id,
         "passage_text": passage_text,
         "format": fmt,
         "passage_length": len(passage_text),
         "dts_endpoint": base_url,
+        "dts_endpoint_name": endpoint_name or base_url,
         "document_id": document_id,
+        "collection_id": collection_id,
+        "collection_title": collection_title,
         "passage_ref": passage_ref,
         "title": title,
         "author": author,
